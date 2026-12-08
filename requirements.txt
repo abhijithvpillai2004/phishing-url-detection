@@ -1,8 +1,4 @@
-tensorflow>=2.15
-pandas
+tensorflow>=2.16
 numpy
+pandas
 scikit-learn
-matplotlib
-seaborn
-requests
-beautifulsoup4

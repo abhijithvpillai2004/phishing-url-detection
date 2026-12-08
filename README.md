@@ -1,64 +1,91 @@
-# Dynamic Multi-Granular Phishing URL Detection (BiLSTM–Transformer Hybrid)
+# PhishGuard: phishing URL detection
 
-A deep learning system that classifies URLs as phishing or legitimate by reading each URL at **multiple granularities**: character-level patterns (obfuscation, typos, odd symbols) and word/structure-level tokens (domain, path, query). Built as a Deep Learning course project (2025) and benchmarked against Logistic Regression and a BiLSTM-only baseline.
+A hybrid **BiLSTM + Transformer** model that reads a URL as two streams and decides whether it is phishing,
+built to be used on links found in real text such as support tickets.
 
-## Highlights
-- **Hybrid architecture:** character-level BiLSTM stream + word-level Transformer encoder stream + handcrafted URL features, fused and passed to a dense classifier
-- **99.68% accuracy, 0.9998 ROC-AUC** on a held-out test set (6,000 URLs), vs. 88.9% for the TF-IDF Logistic Regression baseline and 88.5% for BiLSTM-only
-- **Dynamic URL extraction:** scrapes the links from a live web page and classifies each one
+This repository replaces an earlier version that reported 99.7% accuracy. That number was wrong, and the
+section [Why the old 99.7% was wrong](#why-the-old-997-was-wrong) explains how. Everything below is measured
+on sites the model never saw during training.
 
-## Results
+## How it works
 
-Test set: 6,000 URLs (balanced, stratified split).
+- **Character stream:** character embedding, then 2 BiLSTM layers (max 200 characters).
+- **Word / structure stream:** URL tokens, positional embedding, 2 Transformer blocks, average pooling (max 64 tokens).
+  The site's own registered domain is replaced by a placeholder (`<dom>` / `<ip>`) so the model cannot memorize sites.
+- **Stream dropout:** during training the whole word-stream vector is dropped for 30% of samples, so the character stream
+  cannot be ignored.
+- The two streams are concatenated, then Dense(64), Dropout(0.3), sigmoid.
+- No hand-made features (no `https` flag, `www` flag or length checks).
+- Training uses splits grouped by registered domain, a vocabulary built from training data only, and a decision threshold
+  chosen on validation data (best F1).
 
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---|---|---|
-| Logistic Regression (TF-IDF char n-grams) | 0.8887 | 0.8399 | 0.9603 | 0.8961 | 0.9407 |
-| BiLSTM only | 0.8848 | 0.8305 | 0.9670 | 0.8936 | 0.9327 |
-| **Hybrid BiLSTM–Transformer** | **0.9968** | **0.9944** | **0.9993** | **0.9968** | **0.9998** |
+## Results (final model: `models/v6_final`)
 
-| ROC curves | Hybrid confusion matrix |
-|---|---|
-| ![ROC](results/roc_curve_comparison.png) | ![CM](results/hybrid_confusion_matrix.png) |
+External test: 10,121 URLs (5,000 phishing from Phishing.Database, 5,121 legitimate pages from other sites, including
+121 hard negatives such as real login pages). None of these domains appear in training.
 
-More plots (EDA, training curves, model comparison, inference time) are in [`results/`](results/).
+| Model | Accuracy | AUC |
+|---|---|---|
+| **Hybrid BiLSTM-Transformer (this model)** | **about 0.955 to 0.959** | **about 0.992** |
+| Char-only BiLSTM | about 0.935 | |
+| Logistic regression | about 0.940 | |
 
-## Approach
+The hybrid beat both baselines on every one of 3 seeds, by about 1.5 to 2 points. Run-to-run noise is about 1 point,
+so differences smaller than that are not real.
 
-**Preprocessing:** lowercase, strip protocol (`http(s)://`) and `www.`, regex cleanup.
+Brand-new phishing (PhishTank entries submitted after 2 Dec 2026, 588 URLs, 445 domains never seen before):
+**92.0% detected (541 of 588)**. This test contains only phishing links, so it measures detection, not false alarms.
 
-**Dual tokenization**
-- Character-level (max length 200) → captures obfuscation, typos, character substitution
-- Word-level (max length 50) → captures domain structure, path and query semantics
+## Known limits (please read)
 
-**Hybrid model** (~2.4M parameters)
-1. *Stream 1 – Character BiLSTM:* Embedding → 2× Bidirectional LSTM → Dense(64)
-2. *Stream 2 – Word Transformer:* Embedding → 2× Transformer encoder blocks (multi-head self-attention, 2 heads) → Global average pooling → Dense(64)
-3. *Stream 3 – Handcrafted features:* URL length, digit count, special-character count, IP-in-URL flag, HTTPS flag, suspicious-keyword flag → Dense(32) → Dense(16)
-4. *Fusion:* concatenate all streams → Dense(128) → Dense(64) → sigmoid
+- **Bare links are not reliable.** A bare homepage such as `https://example.com` carries almost no signal in the URL text.
+  On the test hosts the model flagged **89%** of legitimate bare links, and the model also learned that a missing trailing
+  slash is a phishing sign (`https://www.google.com` scored 0.94, `https://www.google.com/` scored 0.03).
+  Links with a path are reliable (about 95% accuracy).
+  Training with bare-domain examples (Experiment 7) lowered the legit false-alarm rate to 57% but did not fix it, so the
+  final model stays as is. Bare links need separate handling (a rule layer for the app is planned).
+- **Login pages** are the hardest legitimate case (about 16% of the 121 hard negatives are flagged).
+- About 4 to 5% of legitimate pages with a path are flagged as phishing.
+- Fake brand names (`main-linkdn.com`) are often missed by the model.
+- It reads the URL text only. It does not fetch the page, check domain age or look at content.
 
-**Training:** Adam, binary cross-entropy, dropout (0.2–0.5), early stopping, `ReduceLROnPlateau`. 80/10/10 stratified train/val/test split.
+## Experiments
 
-## Dataset
-[PhiUSIIL Phishing URL Dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) (UCI ML Repository), 235,795 URLs. Because of Colab compute limits, experiments use a **class-balanced random sample of 60,000 URLs** (30,000 per class). The dataset is not included in this repo; download the CSV into `data/`.
+| Step | Change | External accuracy | Kept? |
+|---|---|---|---|
+| v4 | original hybrid | about 0.87 to 0.90 (overfit) | no |
+| v5 | mask the domain + stream dropout | about 0.899, AUC 0.9645 | no |
+| **v6** | v5 + class balancing + 40k more phishing URLs (capped per domain) | **about 0.955, AUC 0.9925** | **yes (final)** |
+| Exp 5 | v6 + 1,162 crawled login pages | 0.9584 | no (no gain) |
+| Exp 6 | v6 data + 336 fresh PhishTank URLs | 0.9544 | no (no gain) |
+| Exp 7 | v6 data + bare-domain examples | 0.9550, AUC 0.9889 | no (bare links still 57% false alarms) |
 
-## How to run
-```bash
-git clone https://github.com/abhijithvpillai2004/phishing-url-detection.git
-cd phishing-url-detection
-pip install -r requirements.txt
-# download PhiUSIIL_Phishing_URL_Dataset.csv into data/
-jupyter notebook notebooks/phishing_url_detection.ipynb
+## Why the old 99.7% was wrong
+
+The first version scored 99.7% because the test could be solved without reading the URL carefully: hand-made features
+such as `https` and `www` were shortcuts, and the same sites appeared in training and test. This rebuild groups the
+split by domain, removes those features, masks the site name, and tests on a separate external set. The figures reported here are lower
+than the earlier ones and reflect performance on unseen data.
+
+## Repository layout
+
 ```
-The notebook was developed on Google Colab (GPU) and loads the dataset from Google Drive. Change `file_path` in the data-loading cell to `data/PhiUSIIL_Phishing_URL_Dataset.csv` to run locally.
+src/        model, preprocessing, training, baselines, evaluation and data-build scripts
+models/     v6_final: model.keras, vocab.json, config.json (threshold 0.4150), metrics.json
+```
 
-## Limitations
-- PhiUSIIL is known to be highly separable, so very high scores are common on it. Performance on URLs from other sources has not been evaluated.
-- Hand-picked demo URLs (e.g. short generic domains) are out of distribution, so single-URL predictions on them are less reliable than the test-set metrics suggest.
-- Tokenizers are fit before the train/test split; a stricter pipeline would fit them on training data only.
+Data files are not stored here. They are built from public sources with the scripts in `src/`:
+Tranco list (legitimate sites), PhishTank and Phishing.Database (phishing), plus a small set of hard-negative legitimate login pages.
 
-## Future work
-Browser extension for real-time checking, evaluation on additional datasets, and a hosted inference API.
+## Training
 
-## Tech stack
-Python, TensorFlow/Keras, scikit-learn, Pandas, NumPy, Matplotlib, Seaborn, BeautifulSoup
+```
+python src/train.py --train-csv train.csv --external-csv test.csv --out-dir out --sample-per-class 0 --seed 42 --balance-classes
+```
+
+Requires Python 3.11 and `pip install -r requirements.txt`.
+
+## Status
+
+Built for a Jira Service Management app (Atlassian Forge, Codegeist 2026). The Forge app and the hosted scoring API
+are in progress.

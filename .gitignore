@@ -1,8 +1,12 @@
+# data and big files stay out of git (the build scripts recreate them)
+*.csv
+*.txt
+!requirements.txt
+*.zip
+*.log
+data/
+archive/
 __pycache__/
-.ipynb_checkpoints/
 *.pyc
-.venv/
-data/*.csv
-*.h5
-*.keras
-.DS_Store
+.ipynb_checkpoints/
+.vscode/

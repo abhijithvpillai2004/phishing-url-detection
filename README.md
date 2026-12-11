@@ -1,7 +1,7 @@
 # PhishGuard: phishing URL detection
 
 A hybrid **BiLSTM + Transformer** model that reads a URL as two streams and decides whether it is phishing,
-built to be used on links found in real text such as support tickets.
+trained and evaluated on URL text alone.
 
 This repository replaces an earlier version that reported 99.7% accuracy. That number was wrong, and the
 section [Why the old 99.7% was wrong](#why-the-old-997-was-wrong) explains how. Everything below is measured
@@ -43,7 +43,7 @@ Brand-new phishing (PhishTank entries submitted after 2 Dec 2026, 588 URLs, 445 
   slash is a phishing sign (`https://www.google.com` scored 0.94, `https://www.google.com/` scored 0.03).
   Links with a path are reliable (about 95% accuracy).
   Training with bare-domain examples (Experiment 7) lowered the legit false-alarm rate to 57% but did not fix it, so the
-  final model stays as is. Bare links need separate handling (a rule layer for the app is planned).
+  final model stays as is. Bare links need separate handling outside the model, for example an allowlist of popular domains.
 - **Login pages** are the hardest legitimate case (about 16% of the 121 hard negatives are flagged).
 - About 4 to 5% of legitimate pages with a path are flagged as phishing.
 - Fake brand names (`main-linkdn.com`) are often missed by the model.
@@ -84,8 +84,3 @@ python src/train.py --train-csv train.csv --external-csv test.csv --out-dir out 
 ```
 
 Requires Python 3.11 and `pip install -r requirements.txt`.
-
-## Status
-
-Built for a Jira Service Management app (Atlassian Forge, Codegeist 2026). The Forge app and the hosted scoring API
-are in progress.

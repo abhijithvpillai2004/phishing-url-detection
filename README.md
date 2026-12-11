@@ -36,6 +36,22 @@ so differences smaller than that are not real.
 Brand-new phishing (PhishTank entries submitted after 2 Dec 2026, 588 URLs, 445 domains never seen before):
 **92.0% detected (541 of 588)**. This test contains only phishing links, so it measures detection, not false alarms.
 
+![Results by group](results/results_by_group.png)
+
+| | |
+|---|---|
+| ![Confusion matrix](results/confusion_matrix.png) | ![ROC curve](results/roc_curve.png) |
+
+![Score distribution](results/score_distribution.png)
+
+Comparison with the two baselines (external test, seed 42):
+
+![Model comparison](results/model_comparison.png)
+
+Training history (the saved model is the best validation-loss epoch):
+
+![Training curves](results/training_curves.png)
+
 ## Known limits (please read)
 
 - **Bare links are not reliable.** A bare homepage such as `https://example.com` carries almost no signal in the URL text.
@@ -70,7 +86,8 @@ than the earlier ones and reflect performance on unseen data.
 ## Repository layout
 
 ```
-src/        model, preprocessing, training, baselines, evaluation and data-build scripts
+src/        model, preprocessing, training, baselines, evaluation, plotting and data-build scripts
+results/    figures for the final model (confusion matrix, ROC, score distribution, results by group, baseline comparison, training curves)
 models/     v6_final: model.keras, vocab.json, config.json (threshold 0.4150), metrics.json
 ```
 
@@ -79,8 +96,20 @@ Tranco list (legitimate sites), PhishTank and Phishing.Database (phishing), plus
 
 ## Training
 
+Requires Python 3.11 and `pip install -r requirements.txt`. In PowerShell:
+
 ```
-python src/train.py --train-csv train.csv --external-csv test.csv --out-dir out --sample-per-class 0 --seed 42 --balance-classes
+python src/train.py --train-csv train.csv --external-csv test.csv --out-dir out --sample-per-class 0 --seed 42 --balance-classes | Tee-Object out/log.txt
 ```
 
-Requires Python 3.11 and `pip install -r requirements.txt`.
+Baselines (writes `comparison.csv`):
+
+```
+python src/baselines.py --train-csv train.csv --external-csv test.csv --hybrid-metrics out/metrics.json --out-dir out/baselines --sample-per-class 0 --seed 42
+```
+
+Figures (the files in `results/` are the log and comparison from the final run):
+
+```
+python src/make_plots.py --model models/v6_final --test-csv test.csv --threshold 0.4150 --comparison results/baseline_comparison.csv --log results/training_log.txt --out-dir results
+```

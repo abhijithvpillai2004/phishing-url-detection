@@ -1,0 +1,52 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796584512.526677   14947 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+W0000 00:00:1796584523.785094   14947 gpu_bfc_allocator.cc:47] Overriding orig_value setting because the TF_FORCE_GPU_ALLOW_GROWTH environment variable is set. Original config value was false.
+I0000 00:00:1796584523.786910   14947 gpu_device.cc:2043] Created device /job:localhost/replica:0/task:0/device:GPU:0 with 13757 MB memory:  -> device: 0, name: Tesla T4, pci bus id: 0000:00:04.0, compute capability: 7.5
+train 74565 | val 9470 | test 9614 (domain-grouped)
+class weights: {0: np.float64(1.1271086522764375), 1: np.float64(0.8986550003615591)}
+Epoch 1/15
+I0000 00:00:1796584537.825170   15014 cuda_dnn.cc:461] Loaded cuDNN version 92801
+583/583 - 49s - 84ms/step - accuracy: 0.8798 - auc: 0.9551 - loss: 0.2693 - val_accuracy: 0.9421 - val_auc: 0.9857 - val_loss: 0.1498 - learning_rate: 0.0010
+Epoch 2/15
+583/583 - 32s - 54ms/step - accuracy: 0.9365 - auc: 0.9821 - loss: 0.1652 - val_accuracy: 0.9448 - val_auc: 0.9869 - val_loss: 0.1443 - learning_rate: 0.0010
+Epoch 3/15
+583/583 - 32s - 55ms/step - accuracy: 0.9441 - auc: 0.9860 - loss: 0.1454 - val_accuracy: 0.9484 - val_auc: 0.9865 - val_loss: 0.1435 - learning_rate: 0.0010
+Epoch 4/15
+583/583 - 33s - 56ms/step - accuracy: 0.9493 - auc: 0.9884 - loss: 0.1313 - val_accuracy: 0.9477 - val_auc: 0.9869 - val_loss: 0.1422 - learning_rate: 0.0010
+Epoch 5/15
+583/583 - 41s - 70ms/step - accuracy: 0.9533 - auc: 0.9894 - loss: 0.1240 - val_accuracy: 0.9450 - val_auc: 0.9862 - val_loss: 0.1475 - learning_rate: 0.0010
+Epoch 6/15
+583/583 - 33s - 56ms/step - accuracy: 0.9573 - auc: 0.9914 - loss: 0.1106 - val_accuracy: 0.9497 - val_auc: 0.9868 - val_loss: 0.1456 - learning_rate: 5.0000e-04
+Epoch 7/15
+583/583 - 33s - 57ms/step - accuracy: 0.9606 - auc: 0.9925 - loss: 0.1041 - val_accuracy: 0.9502 - val_auc: 0.9850 - val_loss: 0.1573 - learning_rate: 2.5000e-04
+
+threshold chosen on validation: 0.4150
+
+== phiusiil_domain_grouped_test ==
+  n         : 9614
+  threshold : 0.4150
+  accuracy  : 0.9416
+  precision : 0.9596
+  recall    : 0.9304
+  f1        : 0.9448
+  roc_auc   : 0.9827
+  tn        : 4251
+  fp        : 202
+  fn        : 359
+  tp        : 4802
+
+== external_test ==
+  n         : 10121
+  threshold : 0.4150
+  accuracy  : 0.9589
+  precision : 0.9524
+  recall    : 0.9650
+  f1        : 0.9587
+  roc_auc   : 0.9925
+  tn        : 4880
+  fp        : 241
+  fn        : 175
+  tp        : 4825
+
+Saved model, vocab, config and metrics to /content/drive/MyDrive/phishguard/results/exp4_seed42/

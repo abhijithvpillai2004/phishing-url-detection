@@ -19,17 +19,29 @@ conda activate phishurl
 pip install -r requirements.txt
 ```
 
-Score one URL:
+Score one URL (replace the URL in quotes with your own):
 
 ```
 python src/predict.py models/v6_final "https://github.com/login"
 ```
 
-Find and score every link in a message:
+Find and score every link in a message (replace the text in quotes with your own message):
 
 ```
 python src/scan_text.py --model models/v6_final --text "login at hxxps://paypal-secure-login[.]xyz/verify or see https://github.com/login"
 ```
+
+Example output of the message scan (one line per link: score, label, link):
+
+```
+0.995  PHISHING  https://paypal-secure-login.xyz/verify
+0.131  ok        https://github.com/login
+```
+
+- **Score:** the model's output from 0 to 1. Higher means more likely phishing.
+- **Label:** `PHISHING` if the score is at or above the decision threshold (0.4150, chosen on validation data), otherwise `ok`.
+- **UNSURE:** shown instead of a label for bare links with no path (for example `https://example.com`), which the model cannot judge reliably.
+- The tool reads the URL text only. It does not open the link or check the page.
 
 TensorFlow prints several startup warnings. They are harmless; the results are the last lines.
 
@@ -62,21 +74,38 @@ so differences smaller than that are not real.
 Brand-new phishing (PhishTank entries submitted after 2 Dec 2026, 588 URLs, 445 domains never seen before):
 **92.0% detected (541 of 588)**. This test contains only phishing links, so it measures detection, not false alarms.
 
-![Results by group](results/results_by_group.png)
+<p align="center"><img src="results/results_by_group.png" width="80%" alt="Results by group"></p>
 
-| | |
-|---|---|
-| ![Confusion matrix](results/confusion_matrix.png) | ![ROC curve](results/roc_curve.png) |
+**Results by group.** The model catches 96.5% of the phishing URLs in the external test (4,825 of 5,000) and flags 4.4% of
+the legitimate sites. Real login pages are the hardest legitimate case: 16.5% of them (20 of 121) are flagged. On
+brand-new phishing from December 2026, 92.0% is detected (541 of 588).
 
-![Score distribution](results/score_distribution.png)
+<table>
+<tr>
+<td width="50%" align="center"><img src="results/confusion_matrix.png" alt="Confusion matrix"></td>
+<td width="50%" align="center"><img src="results/roc_curve.png" alt="ROC curve"></td>
+</tr>
+<tr>
+<td valign="top"><b>Confusion matrix.</b> Of 10,121 external test URLs, 4,880 legitimate and 4,825 phishing URLs are classified
+correctly. There are 241 false alarms and 175 missed phishing URLs.</td>
+<td valign="top"><b>ROC curve.</b> AUC is 0.992. The red dot is the operating point (threshold 0.4150, chosen on validation
+data): about 96.5% of phishing caught at about 4.7% false alarms.</td>
+</tr>
+</table>
 
-Comparison with the two baselines (external test, seed 42):
-
-![Model comparison](results/model_comparison.png)
-
-Training history (the saved model is the best validation-loss epoch):
-
-![Training curves](results/training_curves.png)
+<table>
+<tr>
+<td width="50%" align="center"><img src="results/model_comparison.png" alt="Model comparison"></td>
+<td width="50%" align="center"><img src="results/training_curves.png" alt="Training curves"></td>
+</tr>
+<tr>
+<td valign="top"><b>Comparison with the baselines</b> (external test, seed 42; the axis starts at 0.85). The hybrid reaches
+0.959 accuracy and 0.992 AUC, against 0.937 and 0.985 for logistic regression and 0.943 and 0.987 for the character-only
+BiLSTM.</td>
+<td valign="top"><b>Training history.</b> Validation loss is lowest at epoch 4 and the saved model comes from that epoch.
+After it, training accuracy keeps rising while validation accuracy stays near 0.95, a mild sign of overfitting.</td>
+</tr>
+</table>
 
 ## Known limitations
 
@@ -114,7 +143,7 @@ performance on unseen data.
 
 ```
 src/        model, preprocessing, training, baselines, evaluation, plotting, link extraction and data-build scripts
-results/    figures for the final model (confusion matrix, ROC, score distribution, results by group, baseline comparison, training curves)
+results/    figures for the final model (confusion matrix, ROC curve, results by group, baseline comparison, training curves)
 models/     v6_final: model.keras, vocab.json, config.json (threshold 0.4150), metrics.json
 ```
 

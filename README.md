@@ -31,6 +31,12 @@ Find and score every link in a message (replace the text in quotes with your own
 python src/scan_text.py --model models/v6_final --text "login at hxxps://paypal-secure-login[.]xyz/verify or see https://github.com/login"
 ```
 
+Live mode (the model loads once; paste a message, press Enter to see the scores, and press Enter on an empty line to quit):
+
+```
+python src/scan_text.py --model models/v6_final --live
+```
+
 Example output of the message scan (one line per link: score, label, link):
 
 ```

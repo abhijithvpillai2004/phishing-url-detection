@@ -1,11 +1,37 @@
-# PhishGuard: phishing URL detection
+# Dynamic Multi-Granular Phishing URL Detection (BiLSTM–Transformer Hybrid)
 
 A hybrid **BiLSTM + Transformer** model that reads a URL as two streams and decides whether it is phishing,
 trained and evaluated on URL text alone.
 
-This repository replaces an earlier version that reported 99.7% accuracy. That number was wrong, and the
-section [Why the old 99.7% was wrong](#why-the-old-997-was-wrong) explains how. Everything below is measured
-on sites the model never saw during training.
+This repository is a rebuild of an earlier version that reported 99.7% accuracy. That figure came from an evaluation
+setup that overlapped with the training data; the section [Changes from the earlier version](#changes-from-the-earlier-version)
+describes the revised methodology. All results below are measured on sites the model did not see during training.
+
+## Quick start
+
+The trained model is included (`models/v6_final`), so no training or data download is needed.
+
+```
+git clone https://github.com/abhijithvpillai2004/phishing-url-detection.git
+cd phishing-url-detection
+conda create -n phishurl python=3.11 -y
+conda activate phishurl
+pip install -r requirements.txt
+```
+
+Score one URL:
+
+```
+python src/predict.py models/v6_final "https://github.com/login"
+```
+
+Find and score every link in a message:
+
+```
+python src/scan_text.py --model models/v6_final --text "login at hxxps://paypal-secure-login[.]xyz/verify or see https://github.com/login"
+```
+
+TensorFlow prints several startup warnings. They are harmless; the results are the last lines.
 
 ## How it works
 
@@ -52,7 +78,7 @@ Training history (the saved model is the best validation-loss epoch):
 
 ![Training curves](results/training_curves.png)
 
-## Known limits (please read)
+## Known limitations
 
 - **Bare links are not reliable.** A bare homepage such as `https://example.com` carries almost no signal in the URL text.
   On the test hosts the model flagged **89%** of legitimate bare links, and the model also learned that a missing trailing
@@ -76,17 +102,18 @@ Training history (the saved model is the best validation-loss epoch):
 | Exp 6 | v6 data + 336 fresh PhishTank URLs | 0.9544 | no (no gain) |
 | Exp 7 | v6 data + bare-domain examples | 0.9550, AUC 0.9889 | no (bare links still 57% false alarms) |
 
-## Why the old 99.7% was wrong
+## Changes from the earlier version
 
-The first version scored 99.7% because the test could be solved without reading the URL carefully: hand-made features
-such as `https` and `www` were shortcuts, and the same sites appeared in training and test. This rebuild groups the
-split by domain, removes those features, masks the site name, and tests on a separate external set. The figures reported here are lower
-than the earlier ones and reflect performance on unseen data.
+The earlier version reached 99.7% under an evaluation that allowed shortcuts: hand-made features such as `https` and
+`www` flags separated the classes without the URL being read closely, and the same sites appeared in both training and
+test data. This rebuild splits the data by registered domain, removes those features, masks the site name, and evaluates
+on a separate external test set. The figures reported here are lower than the earlier ones because they measure
+performance on unseen data.
 
 ## Repository layout
 
 ```
-src/        model, preprocessing, training, baselines, evaluation, plotting and data-build scripts
+src/        model, preprocessing, training, baselines, evaluation, plotting, link extraction and data-build scripts
 results/    figures for the final model (confusion matrix, ROC, score distribution, results by group, baseline comparison, training curves)
 models/     v6_final: model.keras, vocab.json, config.json (threshold 0.4150), metrics.json
 ```
@@ -94,9 +121,27 @@ models/     v6_final: model.keras, vocab.json, config.json (threshold 0.4150), m
 Data files are not stored here. They are built from public sources with the scripts in `src/`:
 Tranco list (legitimate sites), PhishTank and Phishing.Database (phishing), plus a small set of hard-negative legitimate login pages.
 
-## Training
+## Scanning text for links
 
-Requires Python 3.11 and `pip install -r requirements.txt`. In PowerShell:
+`src/scan_text.py` finds every link in a piece of text and scores each one with the model. It also finds
+obfuscated links (`hxxps://site[.]com`), `www` links, markdown links and JSON text (`src/extract_urls.py`).
+It reads the link text only and never opens a link. Each link is labelled `PHISHING` or `ok`; bare links with no path
+(for example `https://example.com`) are labelled `UNSURE`, because the model cannot judge them reliably (see Known limits).
+
+```
+python src/scan_text.py --model models/v6_final --text "login at hxxps://paypal-secure-login[.]xyz/verify or see https://github.com/login"
+```
+
+Live mode (the model loads once, then paste messages one at a time; an empty line quits):
+
+```
+python src/scan_text.py --model models/v6_final --live
+```
+
+## Training (optional)
+
+Only needed to rebuild the model. The datasets are not stored here; build them with the scripts in `src/`
+(`build_dataset_v2.py`, `crawl_links.py`, `make_fresh_test.py`). In PowerShell:
 
 ```
 python src/train.py --train-csv train.csv --external-csv test.csv --out-dir out --sample-per-class 0 --seed 42 --balance-classes | Tee-Object out/log.txt
